@@ -1,0 +1,27 @@
+safety_gate:
+  ros__parameters:
+    # Phase 1 shadow deployment. This output is intentionally not a motor topic.
+    command_topic: /nav2_validation_cmd_vel
+    expected_command_publisher: collision_monitor
+    output_topic: /safety/shadow_cmd_vel
+    heartbeat_topic: /safety/heartbeat
+    emergency_stop_topic: /safety/emergency_stop
+    scan_topic: /scan
+    odom_topic: /odom
+    command_timeout_s: 0.35
+    heartbeat_timeout_s: 0.75
+    sensor_timeout_s: 0.75
+    publish_rate_hz: 30.0
+    zero_epsilon: 0.0001
+    require_scan: true
+    require_odom: true
+
+nav2_heartbeat:
+  ros__parameters:
+    heartbeat_topic: /safety/heartbeat
+    period_s: 0.20
+    response_timeout_s: 0.75
+    required_lifecycle_nodes:
+      - controller_server
+      - velocity_smoother
+      - collision_monitor

@@ -86,6 +86,7 @@ class ApproachGoalNode(Node):
         self.mission_state = None
         self.nav2_active = False
         self.clear_markers_when_idle = False
+        self.last_plan_skip = None
 
         self.create_service(
             Trigger,
@@ -275,16 +276,30 @@ class ApproachGoalNode(Node):
         # Preserve the last map-frame markers during a Nav2 action.
         # The Mission Manager, not base velocity, defines when an
         # approach has completed (including cancellation and verification).
-        if self.nav2_active or self.nav_busy:
+        preview_states = (None, 'IDLE', 'WAITING_APPROACH', 'FAILED', 'CANCELLED')
+        if (self.clear_markers_when_idle and
+                not self.nav2_active and not self.nav_busy):
+            self.finish_approach_visualization()
+        skip = (self.nav2_active, self.nav_busy,
+                self.mission_state if self.mission_state not in preview_states else None)
+        if any(skip):
+            if skip != self.last_plan_skip:
+                self.get_logger().info(
+                    'Preview planning suppressed: '
+                    f'nav2_active={self.nav2_active}, nav_busy={self.nav_busy}, '
+                    f'mission_state={self.mission_state}')
+                self.last_plan_skip = skip
             return
-        if (self.mission_state is not None and
-                self.mission_state not in ('IDLE', 'WAITING_APPROACH')):
-            return
+        self.last_plan_skip = None
 
         if self.map_msg is None or self.map_grid is None:
             self.no_goal('WAITING: /map')
             return
-        if self.locked_target_active:
+        # A terminal mission cannot authorize a locked-target preview, even if
+        # its invalidation message is delayed on a different topic.
+        use_locked_target = (self.locked_target_active and
+                             self.mission_state not in ('FAILED', 'CANCELLED'))
+        if use_locked_target:
             target = self.locked_target
             received_at = self.locked_target_at
             max_age = float(self.get_parameter(
@@ -367,7 +382,7 @@ class ApproachGoalNode(Node):
         self.latest_goal = goal
         self.goal_at = time.monotonic()
         self.goal_pub.publish(goal)
-        if self.locked_target_active:
+        if use_locked_target:
             # The supervisor only accepts this lock-specific topic.
             self.locked_goal_pub.publish(goal)
         self.valid_pub.publish(Bool(data=True))

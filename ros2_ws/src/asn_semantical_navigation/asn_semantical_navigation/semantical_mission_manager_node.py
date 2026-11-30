@@ -88,6 +88,7 @@ class SemanticMissionManager(Node):
             ('approach_preview_timeout_s', 8.0),
             ('approach_goal_stale_s', 2.5),
             ('approach_timeout_s', 120.0),
+            ('approach_goal_response_timeout_s', 10.0),
             ('verify_timeout_s', 4.0),
             ('cancel_timeout_s', 25.0),
             ('goal_xy_tolerance_m', 0.20),
@@ -944,11 +945,10 @@ class SemanticMissionManager(Node):
         try:
             handle = future.result()
         except Exception as exc:
-            if self.state == State.CANCELLING:
-                self.set_state(self.final_state,
-                               self.final_reason + '; no goal accepted')
-            else:
-                self.abort(State.FAILED, f'Nav2 response failed: {exc}')
+            # A failed response does not prove Nav2 rejected the request.
+            self.unsafe_stop = True
+            self.set_state(State.FAILED,
+                           f'Nav2 goal acceptance unconfirmed: {exc}; inspect Nav2/controller')
             return
         if not handle.accepted:
             if self.state == State.CANCELLING:
@@ -1190,6 +1190,9 @@ class SemanticMissionManager(Node):
         elif self.state == State.APPROACHING:
             if not self.live_target_matches_lock():
                 self.abort(State.FAILED, 'Live target inconsistent or lost during approach')
+            elif (self.goal_pending and
+                  elapsed > self.param('approach_goal_response_timeout_s')):
+                self.abort(State.FAILED, 'Nav2 goal response timed out; awaiting cancellation')
             elif time.monotonic() - self.approach_at > self.param('approach_timeout_s'):
                 self.abort(State.FAILED, 'Approach action timed out')
         elif self.state == State.VERIFYING:

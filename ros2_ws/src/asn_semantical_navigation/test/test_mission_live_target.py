@@ -1,15 +1,56 @@
 """Offline tests for mission target freshness and preserved capture time."""
 import json
+import time
 from types import SimpleNamespace
 from geometry_msgs.msg import PoseStamped
 from std_msgs.msg import String
 from asn_semantical_navigation.approach_goal_node import ApproachGoalNode
-from asn_semantical_navigation.semantical_mission_manager_node import SemanticMissionManager
+from asn_semantical_navigation.semantical_mission_manager_node import (
+    SemanticMissionManager, State,
+)
 
 
 class Clock:
     def now(self):
         return SimpleNamespace(nanoseconds=100_000_000_000)
+
+
+def test_unconfirmed_goal_response_latches_mission_interlock():
+    def failed_response():
+        raise RuntimeError('response lost')
+
+    mission = SimpleNamespace(goal_pending=True, unsafe_stop=False, state=State.CANCELLING)
+    mission.set_state = lambda state, reason: setattr(mission, 'state', state)
+    SemanticMissionManager.on_approach_accepted(
+        mission, SimpleNamespace(result=failed_response))
+    assert mission.state == State.FAILED
+    assert mission.unsafe_stop
+
+
+def test_late_goal_acceptance_after_timeout_requests_cancellation():
+    cancelled = []
+    handle = SimpleNamespace(
+        accepted=True,
+        get_result_async=lambda: SimpleNamespace(add_done_callback=lambda callback: None))
+    mission = SimpleNamespace(
+        goal_pending=True, state=State.FAILED, cancel_goal_on_accept=True,
+        on_approach_result=lambda future: None,
+        request_approach_cancel=lambda: cancelled.append(True))
+    SemanticMissionManager.on_approach_accepted(mission, SimpleNamespace(result=lambda: handle))
+    assert mission.goal_handle is handle
+    assert cancelled == [True]
+
+
+def test_missing_goal_response_enters_cancellation_before_execution_timeout():
+    transitions = []
+    mission = SimpleNamespace(
+        state=State.APPROACHING, since=time.monotonic() - 11.0, goal_pending=True,
+        live_target_matches_lock=lambda: True,
+        param={'approach_goal_response_timeout_s': 10.0}.__getitem__,
+        abort=lambda state, reason: transitions.append((state, reason)))
+    SemanticMissionManager.tick(mission)
+    assert transitions and transitions[0][0] == State.FAILED
+    assert 'goal response timed out' in transitions[0][1]
 
 
 class FakeMission:

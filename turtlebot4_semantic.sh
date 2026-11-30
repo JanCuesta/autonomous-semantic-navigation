@@ -2,7 +2,7 @@
 # Laptop semantic stack supervisor. Never arms autonomy or sends goals.
 set -eo pipefail
 asn_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$asn_root/ros2_ws/hardware_env.bash"
+source "$asn_root/ros2_ws/hardware_env_wifi.bash"
 asn_mode="${1:-full}"
 if [[ $# -gt 0 ]]; then shift; fi
 case "$asn_mode" in full|perception) ;; *) echo "Usage: $0 [full|perception] [map.yaml]" >&2; exit 2;; esac
@@ -26,8 +26,6 @@ cleanup() {
     for pid in "${asn_pids[@]}"; do wait "$pid" 2>/dev/null || true; done
 }
 trap cleanup EXIT INT TERM
-ros2 launch asn_bringup hardware_sensors.launch.py &
-asn_pids+=("$!")
 if [[ "$asn_mode" == full ]]; then
     ros2 launch asn_bringup navigation.launch.py hardware:=true "map:=$(realpath "$asn_map")" use_rviz:=false &
     asn_pids+=("$!")

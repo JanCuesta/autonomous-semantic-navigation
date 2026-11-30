@@ -286,19 +286,110 @@ confirm repeatable navigation and safety behavior.
 
 **STATUS: VALIDATED — Stationary camera and depth checks**
 
-## #16: Object Recognition
+## #16: Backpack Recognition — Fine-Tuned YOLO
 
-- Confirmed that YOLO detections and labels were visible in RViz.
-- Tested mouse and backpack recognition. The operator confirmed backpack recognition.
-- Observed some incorrect labels and intermittent missed detections.
-- Updated the annotated view to show only the selected target class when a target is selected.
+**Date:** November 17, 2026
 
-**STATUS: PARTIALLY VALIDATED — Recognition works; repeatability needs further testing**
+- Fine-tuned YOLO model: `models/backpack_v1.pt`.
+- Verified that the model loads correctly and contains the `backpack` class.
+- Launched the hardware perception pipeline using the new model.
+- Confirmed backpack detection visually in RViz with bounding boxes and confidence scores.
+- Final laboratory testing confirmed consistent detection across the observed frames.
+- Recognition operates without activating navigation or robot movement.
 
-## #17: Backpack Localization
+**STATUS: VALIDATED — Stationary backpack recognition with YOLO V1**
 
-- Detected the backpack and produced map-frame object positions while the robot was stationary.
-- Found that the RViz object marker was suppressed while the mission was idle; the display logic was corrected.
-- Some localization updates were rejected because RGB and depth timestamps differed by more than the allowed limit.
+## #17: Backpack RGB-D Localization
 
-**STATUS: IN PROGRESS — Positions observed; marker fix and reliable localization require verification**
+**Date:** November 17, 2026
+
+- Built and launched the updated `asn_semantical_navigation` localization pipeline.
+- Verified the new `/semantic/perception/target_observation_json` interface exists in the local implementation.
+- Combined RGB backpack detections with depth measurements.
+- Confirmed successful and reliable stationary backpack localization during the final laboratory test.
+- Used `map_frame:=odom` for the perception-only validation.
+- Verified the localized object visually.
+- Exact ground-truth position errors, repeatability across measured locations, and occlusion/recovery behavior have not yet been fully documented.
+
+**STATUS: VALIDATED — Stationary 3D localization functioning**
+
+**PENDING:** Quantitative localization accuracy, multiple positions/orientations, freshness and recovery tests.
+
+## #18: RGB-D Streaming and Synchronization
+
+**Date:** November 17, 2026
+
+- Identified that missing decoded-depth messages were initially caused by the laptop sensor-decoding pipeline not running.
+- Launched `hardware_sensors.launch.py` and restored decoded-depth delivery.
+- Completed a 120-second streaming test.
+
+Results:
+
+| Metric | Result |
+|---|---|
+| RGB | 4.94 Hz |
+| Compressed depth | 4.94 Hz |
+| Decoded depth | 4.74 Hz |
+| Median RGB-depth timestamp difference | 2 ms |
+| Median compressed-to-decoded arrival difference | 32 ms |
+| Compressed observations without observed decoded match | 23/579 (4.0%) |
+
+- Later recovered LiDAR and camera streaming after hardware and clock issues.
+- Confirmed laptop LiDAR reception around 7.4 Hz and RGB/depth around 5 Hz.
+
+**STATUS: VALIDATED — Short-duration RGB-D streaming and synchronization**
+
+**PENDING:** Long-duration reliability, intermittent frame losses and behavior under sustained perception load.
+
+## #19: Hardware Connectivity and Sensor Recovery
+
+**Date:** November 17, 2026
+
+Several intermittent hardware and communication issues occurred during testing:
+
+- TurtleBot Wi-Fi access point became temporarily unavailable.
+- SSH connectivity was lost and later recovered.
+- Raspberry Pi clock reset to March 2026 after reboot, causing stale ROS timestamps.
+- `turtlebot4_sync_time.sh` successfully restored clock synchronization and sensor freshness.
+- OAK-D camera reported USB communication `X_LINK_ERROR`.
+- LiDAR disappeared from USB, and its driver crashed.
+- Camera communication and LiDAR publishing were subsequently recovered.
+- Sensor performance was confirmed again from the laptop.
+
+**STATUS: PARTIALLY VALIDATED — Recovery successful; reliability unresolved**
+
+**PENDING:** Determine the root cause of intermittent Wi-Fi, USB and sensor interruptions; ensure automatic recovery after reboot.
+
+## #20: Updated Laboratory Map
+
+**Date:** November 17, 2026
+
+- Selected the newly created laboratory map for the next validation stage.
+- Map files:
+  - `ros2_ws/maps/small_room.yaml`
+  - `ros2_ws/maps/small_room.pgm`
+- Verified both files exist and the YAML references the correct PGM.
+- Attempted to load the map through the hardware localization launch.
+- Encountered a launch-file discovery error; successful loading and AMCL alignment of this specific map remain unconfirmed.
+
+**STATUS: IN PROGRESS — Map files ready; localization alignment pending**
+
+---
+
+## Current Validation Summary — November 17, 2026
+
+**Validated:**
+- Fine-tuned YOLO V1 backpack recognition.
+- Stationary RGB-D backpack localization.
+- Short-duration RGB-D streaming and timestamp matching.
+- Sensor clock synchronization and recovery.
+- Previous supervised Nav2 navigation test.
+
+**Remaining before semantic navigation:**
+- Reliable Wi-Fi and sensor connections.
+- Validation of `small_room` map alignment and `map → odom` TF.
+- Quantitative backpack localization accuracy and freshness tests.
+- Safe approach-goal candidate generation and clearance validation.
+- Supervised end-to-end semantic navigation and stopping tests.
+
+**Current conclusion:** The perception components have demonstrated successful stationary backpack recognition and 3D localization. The main remaining concerns are hardware communication reliability, map-based localization, approach planning and integrated navigation safety.

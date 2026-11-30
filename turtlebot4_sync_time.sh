@@ -10,7 +10,7 @@ export ASN_CLOCK_SSH_SOCKET="${ASN_CLOCK_SSH_SOCKET:-/tmp/asn-clock-sync-ssh}"
 echo 'Connecting to robot; SSH may request its password.'
 ssh -o ConnectTimeout=8 -o ControlMaster=auto -o ControlPersist=120 -S "$ASN_CLOCK_SSH_SOCKET" ubuntu@192.168.77.1 true
 python3 "$asn_root/scripts/sync_hardware_time.py"
-source "$asn_root/ros2_ws/hardware_env.bash"
+source "$asn_root/ros2_ws/hardware_env_wifi.bash"
 echo 'Checking lidar, odometry, RGB, depth and camera calibration from the laptop...'
 if python3 "$asn_root/scripts/check_hardware_time.py" --camera --timeout 45; then
   exit 0

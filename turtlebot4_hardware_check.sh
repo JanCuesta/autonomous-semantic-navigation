@@ -3,7 +3,7 @@
 # Source ROS 2 and the project workspace before running this script.
 set -u
 asn_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$asn_root/ros2_ws/hardware_env.bash"
+source "$asn_root/ros2_ws/hardware_env_wifi.bash"
 
 stamp=$(date +%Y%m%d_%H%M%S)
 report="turtlebot4_hardware_check_${stamp}.txt"
